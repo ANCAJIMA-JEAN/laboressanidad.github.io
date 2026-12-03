@@ -54,7 +54,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const pd=s=>{const[a,b,c]=s.split('-');return new Date(+a,b-1,+c)},fd=d=>(typeof d=='string'?pd(d):d).toLocaleDateString('es-PE'),iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const img=(id,w=1600)=>`https://drive.google.com/thumbnail?id=${id}&sz=w${w}`;
 const ORD=['','1er','2do','3er','4to','5to','6to','7mo','8vo','9no','10mo'],pl=n=>`${ORD[n]||n+'°'} pase`;
-const opt=(a,t)=>`<option value="">${t}</option>`+a.map(v=>`<option>${esc(v)}</option>`).join('');
+const opt=(a,t)=>`<option value="">${t}</option>`+a.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',3800)}
 function big(id){$('mimg').src=img(id);$('modal').style.display='flex'}
@@ -73,7 +73,7 @@ function lista(){const g=grupos().sort((a,b)=>a.rs[a.rs.length-1].fecha<b.rs[b.r
 function lista2(){const q=norm($('fq').value).split(/\s+/).filter(Boolean),fl=$('fl').value,fs=$('fs').value,fp=$('fp').value;
  const g=window._g.filter(x=>(!fl||x.labor==fl)&&(!fs||x.sector==fs)&&(!fp||x.pase==fp)&&q.every(t=>norm(x.labor+' '+x.sector+' '+pl(x.pase)+' pase'+x.pase).includes(t)));
  $('fc').textContent=g.length+' resultado(s) · primero el registro más reciente';
- $('gr').innerHTML=g.length?g.map(card).join(''):'<div class="card">Sin resultados.</div>'}
+ $('gr').innerHTML=g.length?g.map(card).join(''):'<div class="card">Sin resultados. Si la labor aún no tiene registros, créala en “Registrar Labor”.</div>'}
 function card(x){const u=x.rs[x.rs.length-1],p=pc(x),sm=sem(x.rend,x.std),lb={g:'Cumple meta',y:'Cerca de la meta',rd:'Bajo la meta'}[sm],k=esc(x.k);
  return `<div class="card"><span class="chip">${esc(x.sector)}</span> <span class="chip pz">${pl(x.pase)}</span><span class="badge ${x.completo?'ok':'pr'}" style="float:right">${x.completo?'Completo':'En proceso'}</span>
  <div class="ttl">${esc(x.labor)}</div><div class="note">Sector: ${esc(x.sector)} · ${pl(x.pase)}</div><div class="note">Inicio: ${fd(x.rs[0].fecha)} · Último registro: ${fd(u.fecha)}</div>
@@ -141,7 +141,7 @@ function chartSVG(rs,std){if(!rs.length)return'';
  return `<div style="overflow-x:auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" style="width:100%;min-width:${W}px;height:auto;display:block" font-family="system-ui,Arial,sans-serif">${o}</svg></div>`}
 const serie=gg=>gg.flatMap(g=>g.rs.map(r=>({pase:g.pase,sector:g.sector,fecha:r.fecha,rd:r.ha/r.jornales,jr:+r.jornales,ha:+r.ha})));
 function rend(){const gs=grupos(),labs=[...new Set(gs.map(g=>g.labor))],ps=[...new Set(gs.map(g=>g.pase))].sort((a,b)=>a-b);
- $('app').innerHTML=`<h2>Rendimientos (Ha/Jr)</h2><div class="card fl c4"><select id="rl" onchange="rend2()">${opt(labs,'Seleccione la labor')}</select><select id="rs" onchange="rend2()">${opt(D.config.map(c=>c.sector),'Todos los sectores')}</select><select id="rp" onchange="rend2()"><option value="">Todos los pases</option>${ps.map(p=>`<option value="${p}">${pl(p)}</option>`).join('')}</select><button class="btn s" onclick="descargar('capR','Rendimiento_HaJr')">⬇ Descargar gráfico</button></div><div id="capR"></div>`;
+ $('app').innerHTML=`<h2>Rendimientos (Ha/Jr)</h2><div class="card fl c4"><select id="rl" onchange="rend2()">${opt([...new Set([...labs,...(D.labores||[])])],'Seleccione la labor')}</select><select id="rs" onchange="rend2()">${opt(D.config.map(c=>c.sector),'Todos los sectores')}</select><select id="rp" onchange="rend2()"><option value="">Todos los pases</option>${ps.map(p=>`<option value="${p}">${pl(p)}</option>`).join('')}</select><button class="btn s" onclick="descargar('capR','Rendimiento_HaJr')">⬇ Descargar gráfico</button></div><div id="capR"></div>`;
  if(labs.length)$('rl').value=labs[0];rend2()}
 function rend2(){const l=$('rl').value,s=$('rs').value,p=$('rp').value;if(!l){$('capR').innerHTML='<div class="card">Selecciona la labor para ver la gráfica.</div>';return}
  const gs=grupos().filter(g=>g.labor==l&&(!s||g.sector==s)&&(!p||g.pase==p)).sort((a,b)=>b.pase-a.pase),sc=[...new Set(gs.map(g=>g.sector))];
@@ -171,7 +171,7 @@ function semana(s){const d=pd(s),n=d.getDay()||7,l=new Date(d);l.setDate(d.getDa
  const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));const y=t.getUTCFullYear(),w=Math.ceil(((t-Date.UTC(y,0,1))/864e5+1)/7);
  return{k:y+'-'+String(w).padStart(2,'0'),t:`Semana ${w} · ${fd(l)} – ${fd(dm)}`}}
 function dia(){const ws=new Map();D.registros.forEach(r=>{const w=semana(r.fecha);ws.set(w.k,w.t)});const ks=[...ws.keys()].sort().reverse();
- $('app').innerHTML=`<h2>Avance diario total</h2><div class="card fl c3"><select id="dw" onchange="dia2()">${ks.map(k=>`<option value="${k}">${esc(ws.get(k))}</option>`).join('')}</select><select id="dl" onchange="dia2()">${opt([...new Set(D.registros.map(r=>r.labor))],'Todas las labores')}</select><button class="btn s" onclick="descargar('capD','Avance_diario')">⬇ Descargar</button></div><div id="capD"></div>`;dia2()}
+ $('app').innerHTML=`<h2>Avance diario total</h2><div class="card fl c3"><select id="dw" onchange="dia2()">${ks.map(k=>`<option value="${k}">${esc(ws.get(k))}</option>`).join('')}</select><select id="dl" onchange="dia2()">${opt([...new Set([...D.registros.map(r=>r.labor),...(D.labores||[])])],'Todas las labores')}</select><button class="btn s" onclick="descargar('capD','Avance_diario')">⬇ Descargar</button></div><div id="capD"></div>`;dia2()}
 function dia2(){const w=$('dw').value,l=$('dl').value;if(!w){$('capD').innerHTML='<div class="card">Aún no hay registros.</div>';return}
  const rs=D.registros.filter(r=>semana(r.fecha).k==w&&(!l||r.labor==l)),S=a=>{const jr=a.reduce((t,r)=>t+ +r.jornales,0),ha=a.reduce((t,r)=>t+ +r.ha,0);return{jr,ha,hj:jr?ha/jr:NaN,jh:ha?jr/ha:NaN}};
  const tt=(a,t)=>{const s=S(a);return `<tr class="tt"><td colspan="2">${t}</td><td>${n2(s.jr)}</td><td>${n2(s.ha)}</td><td>${n2(s.hj)}</td><td>${n2(s.jh)}</td></tr>`};
