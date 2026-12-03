@@ -38,10 +38,11 @@ th{background:var(--bg);font-size:11px;color:var(--g)}
 .lg{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;margin:6px 0}.lg i{display:inline-block;width:22px;height:3px;background:#1f5fbf;vertical-align:middle;margin-right:6px}.lg i.ds{background:none;border-top:3px dashed var(--r);height:0}
 #tip{position:fixed;display:none;background:var(--hd);color:#fff;padding:8px 12px;border-radius:8px;font-size:12px;line-height:1.55;pointer-events:none;z-index:20;box-shadow:0 4px 14px #0004}
 .pt{cursor:pointer}.pt:hover .v{r:7}
-@media(min-width:700px){.fl.c5{grid-template-columns:2fr 1fr 1fr 1fr auto}.fl.c4{grid-template-columns:1fr 1fr 1fr auto}}
+.tt td{font-weight:700;background:var(--bg);border-top:2px solid var(--s)}.dcard h2{text-transform:capitalize}
+@media(min-width:700px){.fl.c3{grid-template-columns:1fr 1fr auto}.fl.c5{grid-template-columns:2fr 1fr 1fr 1fr auto}.fl.c4{grid-template-columns:1fr 1fr 1fr auto}}
 @media(max-width:900px){.two{grid-template-columns:1fr}main{padding:14px}}
 </style></head><body>
-<header><h1>🌿 SISTEMA SANIDAD</h1><div class="nav"><button data-v="nueva" onclick="go('nueva')">Registrar Labor</button><button data-v="lista" class="on" onclick="go('lista')">Mis Labores</button><button data-v="rend" onclick="go('rend')">Ver Rendimientos</button></div></header>
+<header><h1>🌿 SISTEMA SANIDAD</h1><div class="nav"><button data-v="nueva" onclick="go('nueva')">Registrar Labor</button><button data-v="lista" class="on" onclick="go('lista')">Mis Labores</button><button data-v="rend" onclick="go('rend')">Ver Rendimientos</button><button data-v="dia" onclick="go('dia')">Avance Diario</button></div></header>
 <main id="app"><p>Cargando…</p></main><div id="modal" onclick="this.style.display='none'"><img id="mimg"></div><div id="toast"></div>
 <script>
 // ====== CONFIGURACIÓN: URL de tu Apps Script (Implementar > Aplicación web) ======
@@ -64,7 +65,7 @@ function grupos(){const m={};D.registros.forEach(r=>{const k=[r.labor,r.sector,+
 function tot(rs,s){const c=cfg(s),S=(a,f)=>a.reduce((t,r)=>t+ +r[f],0),jr=S(rs,'jornales'),ha=S(rs,'ha'),cr=rs.filter(r=>r.caldo!==''&&r.caldo!=null);
   return{jr,ha,haTot:c.ha,std:c.std,rend:jr?ha/jr:0,dias:new Set(rs.map(r=>r.fecha)).size,completo:c.ha>0&&ha>=c.ha-0.005,cal:S(cr,'caldo'),haC:S(cr,'ha'),dcal:new Set(cr.map(r=>r.fecha)).size}}
 const sem=(r,s)=>{const x=r/s;return x>=1?'g':x>=.8?'y':'rd'},semP=p=>p>=80?'g':p>=50?'y':'rd',pc=x=>x.haTot?x.ha/x.haTot*100:0;
-function go(v){sel=null;document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.v==v));({lista,nueva,rend}[v])()}
+function go(v){sel=null;document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.v==v));({lista,nueva,rend,dia}[v])()}
 
 /* ---------- MIS LABORES ---------- */
 function lista(){const g=grupos().sort((a,b)=>a.rs[a.rs.length-1].fecha<b.rs[b.rs.length-1].fecha?1:-1);window._g=g;
@@ -164,6 +165,20 @@ function resumen(k){const x=grupos().find(g=>g.k==k);if(!x)return lista();const 
  ${bloque(x)}
  <h3>Para cerrar el sector</h3><div class="kv"><div><small>Ha por ejecutar</small><b>${n2(falta)}</b></div><div><small>Jornales faltantes (al rendimiento actual)</small><b>${x.completo?'0':n2(jrF,0)}</b></div></div>
  <h3>Rendimiento Ha/Jr</h3>${legend(x.std)}${chartSVG(serie([x]),x.std)}</div>`;scrollTo(0,0)}
+
+/* ---------- AVANCE DIARIO (total por día, filtrado por semana) ---------- */
+function semana(s){const d=pd(s),n=d.getDay()||7,l=new Date(d);l.setDate(d.getDate()-n+1);const dm=new Date(l);dm.setDate(l.getDate()+6);
+ const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));const y=t.getUTCFullYear(),w=Math.ceil(((t-Date.UTC(y,0,1))/864e5+1)/7);
+ return{k:y+'-'+String(w).padStart(2,'0'),t:`Semana ${w} · ${fd(l)} – ${fd(dm)}`}}
+function dia(){const ws=new Map();D.registros.forEach(r=>{const w=semana(r.fecha);ws.set(w.k,w.t)});const ks=[...ws.keys()].sort().reverse();
+ $('app').innerHTML=`<h2>Avance diario total</h2><div class="card fl c3"><select id="dw" onchange="dia2()">${ks.map(k=>`<option value="${k}">${esc(ws.get(k))}</option>`).join('')}</select><select id="dl" onchange="dia2()">${opt([...new Set(D.registros.map(r=>r.labor))],'Todas las labores')}</select><button class="btn s" onclick="descargar('capD','Avance_diario')">⬇ Descargar</button></div><div id="capD"></div>`;dia2()}
+function dia2(){const w=$('dw').value,l=$('dl').value;if(!w){$('capD').innerHTML='<div class="card">Aún no hay registros.</div>';return}
+ const rs=D.registros.filter(r=>semana(r.fecha).k==w&&(!l||r.labor==l)),S=a=>{const jr=a.reduce((t,r)=>t+ +r.jornales,0),ha=a.reduce((t,r)=>t+ +r.ha,0);return{jr,ha,hj:jr?ha/jr:NaN,jh:ha?jr/ha:NaN}};
+ const tt=(a,t)=>{const s=S(a);return `<tr class="tt"><td colspan="2">${t}</td><td>${n2(s.jr)}</td><td>${n2(s.ha)}</td><td>${n2(s.hj)}</td><td>${n2(s.jh)}</td></tr>`};
+ const tabla=a=>`<div style="overflow:auto"><table><tr><th>Sector</th><th>Pase</th><th>Jornales</th><th>Ha</th><th>Ha/Jr</th><th>Jr/Ha</th></tr>${a.slice().sort((x,y)=>x.sector<y.sector?-1:1).map(r=>{const rd=r.ha/r.jornales;return `<tr><td>${esc(r.sector)}</td><td>${pl(+r.pase||1)}</td><td>${n2(r.jornales)}</td><td>${n2(r.ha)}</td><td>${n2(rd)} <span class="dot ${sem(rd,cfg(r.sector).std)}"></span></td><td>${n2(r.jornales/r.ha)}</td></tr>`}).join('')}${tt(a,'TOTAL DEL DÍA')}</table></div>`;
+ const labs=[...new Set(rs.map(r=>r.labor))].sort(),fechas=[...new Set(rs.map(r=>r.fecha))].sort().reverse();
+ const sem1=`<div class="card"><h2>Total de la semana</h2><div style="overflow:auto"><table><tr><th>Labor</th><th>Días</th><th>Jornales</th><th>Ha</th><th>Ha/Jr</th><th>Jr/Ha</th></tr>${labs.map(b=>{const a=rs.filter(r=>r.labor==b),s=S(a);return `<tr><td>${esc(b)}</td><td>${new Set(a.map(r=>r.fecha)).size}</td><td>${n2(s.jr)}</td><td>${n2(s.ha)}</td><td>${n2(s.hj)}</td><td>${n2(s.jh)}</td></tr>`}).join('')}</table></div></div>`;
+ $('capD').innerHTML=sem1+`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(430px,1fr))">`+fechas.map(f=>`<div class="card dcard"><h2>${pd(f).toLocaleDateString('es-PE',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'})}</h2>${labs.filter(b=>rs.some(r=>r.fecha==f&&r.labor==b)).map(b=>`<div style="margin-bottom:12px"><span class="chip">${esc(b)}</span>${tabla(rs.filter(r=>r.fecha==f&&r.labor==b))}</div>`).join('')}</div>`).join('')+`</div><p class="note">Ha/Jr y Jr/Ha de los totales son promedios ponderados (total de hectáreas ÷ total de jornales). Los totales se calculan por labor.</p>`}
 
 /* ---------- TOOLTIP DEL GRÁFICO ---------- */
 const tip=document.createElement('div');tip.id='tip';document.body.appendChild(tip);
